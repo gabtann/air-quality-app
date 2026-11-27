@@ -7,6 +7,12 @@ class AirQuality {
   final double? pm10;
   final String? updatedAt;
 
+  /// Asal data: 'WAQI' atau 'Open-Meteo'
+  final String source;
+
+  /// Satuan PM: 'indeks' (WAQI) atau 'µg/m³' (Open-Meteo)
+  final String pmUnit;
+
   const AirQuality({
     required this.cityName,
     this.aqi,
@@ -14,6 +20,8 @@ class AirQuality {
     this.pm25,
     this.pm10,
     this.updatedAt,
+    required this.source,
+    required this.pmUnit,
   });
 
   factory AirQuality.fromJson(Map<String, dynamic> data) {
@@ -29,6 +37,26 @@ class AirQuality {
       pm25: _parseDouble(iaqi?['pm25']?['v']),
       pm10: _parseDouble(iaqi?['pm10']?['v']),
       updatedAt: time?['s'] as String?,
+      source: 'WAQI',
+      pmUnit: 'indeks',
+    );
+  }
+
+  /// Dari respons Open-Meteo (objek "current"). Nilai PM dalam µg/m³.
+  factory AirQuality.fromOpenMeteo({
+    required String cityName,
+    required Map<String, dynamic> current,
+  }) {
+    final time = current['time'] as String?;
+    return AirQuality(
+      cityName: cityName,
+      aqi: _parseInt(current['us_aqi']),
+      dominantPollutant: null,
+      pm25: _parseDouble(current['pm2_5']),
+      pm10: _parseDouble(current['pm10']),
+      updatedAt: time?.replaceFirst('T', ' '),
+      source: 'Open-Meteo',
+      pmUnit: 'µg/m³',
     );
   }
 
@@ -44,6 +72,28 @@ class AirQuality {
     if (v is num) return v.toDouble();
     if (v is String) return double.tryParse(v);
     return null;
+  }
+
+  /// Nama polutan dominan yang enak dibaca.
+  String get dominantPollutantLabel {
+    switch (dominantPollutant) {
+      case null:
+        return '-';
+      case 'pm25':
+        return 'PM2.5';
+      case 'pm10':
+        return 'PM10';
+      case 'o3':
+        return 'O₃';
+      case 'no2':
+        return 'NO₂';
+      case 'so2':
+        return 'SO₂';
+      case 'co':
+        return 'CO';
+      default:
+        return dominantPollutant!;
+    }
   }
 
   /// Kategori berdasarkan skala AQI standar.
