@@ -209,15 +209,31 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            _infoRow('Polutan dominan', data.dominantPollutant ?? '-'),
-            _infoRow('PM2.5', data.pm25?.toString() ?? '-'),
-            _infoRow('PM10', data.pm10?.toString() ?? '-'),
+            _infoRow('Polutan dominan', data.dominantPollutantLabel),
+            _infoRow('PM2.5', _pmText(data.pm25, data.pmUnit)),
+            _infoRow('PM10', _pmText(data.pm10, data.pmUnit)),
             _infoRow('Diperbarui', data.updatedAt ?? '-'),
+            _infoRow('Sumber data', data.source),
+            if (data.source == 'Open-Meteo')
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Data model (tidak ada stasiun WAQI di kota ini)',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
+
+  // Nilai PM + satuan, atau "-" kalau tidak ada
+  String _pmText(double? value, String unit) =>
+      value == null ? '-' : '$value ($unit)';
 
   Widget _infoRow(String label, String value) {
     return Padding(
