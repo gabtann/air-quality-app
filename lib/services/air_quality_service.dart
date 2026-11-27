@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/air_quality.dart';
+import '../utils/text_utils.dart';
 import 'exceptions.dart';
 import 'open_meteo_service.dart';
 
@@ -13,18 +14,40 @@ class AirQualityService {
 
   final OpenMeteoService _openMeteo = OpenMeteoService();
 
-  /// WAQI sebagai sumber utama; Open-Meteo hanya jadi fallback kalau
-  /// WAQI tidak punya stasiun untuk kota tersebut (atau token kosong).
+  /// Alur: WAQI (query asli) -> geocoding Open-Meteo -> WAQI lagi dengan nama
+  /// terkoreksi (kalau beda) -> data Open-Meteo dari koordinat yang sama.
+  /// Hanya [CityNotFoundException] yang memicu langkah berikutnya; error lain
+  /// (timeout, koneksi, token tidak valid) sengaja langsung dilempar.
   Future<AirQuality> fetchByCity(String city) async {
     if (_token.isEmpty) {
       return _openMeteo.fetchByCity(city);
     }
+
+    final query = city.trim();
+
+    // 1. WAQI dengan query asli. Judul = nama ketikan user, bukan nama stasiun.
     try {
-      return await _fetchFromWaqi(city);
+      final result = await _fetchFromWaqi(query);
+      return result.copyWith(cityName: toTitleCase(query));
     } on CityNotFoundException {
-      // Error lain (timeout, koneksi, token tidak valid) sengaja tidak di-fallback
-      return _openMeteo.fetchByCity(city);
+      // lanjut ke geocoding
     }
+
+    // 2. Geocoding sekali: nama terkoreksi + koordinat
+    final place = await _openMeteo.geocode(query);
+
+    // 3. Kalau nama terkoreksi beda dari query, coba WAQI sekali lagi
+    if (place.name.trim().toLowerCase() != query.toLowerCase()) {
+      try {
+        final result = await _fetchFromWaqi(place.name);
+        return result.copyWith(cityName: place.name);
+      } on CityNotFoundException {
+        // lanjut ke Open-Meteo
+      }
+    }
+
+    // 4. Open-Meteo pakai koordinat dari langkah 2 (tanpa geocoding ulang)
+    return _openMeteo.fetchByCoordinates(place);
   }
 
   Future<AirQuality> _fetchFromWaqi(String city) async {
