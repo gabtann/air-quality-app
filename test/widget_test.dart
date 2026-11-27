@@ -10,9 +10,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
 
     await tester.pumpWidget(const MyApp());
-    await tester.pumpAndSettle();
+    // pumpAndSettle tidak dipakai: latar angin beranimasi tanpa henti
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Air Quality App'), findsOneWidget);
-    expect(find.text('Cari kota untuk melihat kualitas udara'), findsOneWidget);
+    expect(find.text('Air Quality'), findsOneWidget);
+    expect(find.textContaining('Cek udara'), findsOneWidget);
+    expect(find.text('Makassar'), findsOneWidget); // chip kota populer
   });
 }
