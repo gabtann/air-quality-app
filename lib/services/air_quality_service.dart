@@ -4,18 +4,30 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/air_quality.dart';
+import 'exceptions.dart';
+import 'open_meteo_service.dart';
 
 class AirQualityService {
   // Token dikirim saat run: flutter run --dart-define=WAQI_TOKEN=xxxx
   static const String _token = String.fromEnvironment('WAQI_TOKEN');
 
+  final OpenMeteoService _openMeteo = OpenMeteoService();
+
+  /// WAQI sebagai sumber utama; Open-Meteo hanya jadi fallback kalau
+  /// WAQI tidak punya stasiun untuk kota tersebut (atau token kosong).
   Future<AirQuality> fetchByCity(String city) async {
     if (_token.isEmpty) {
-      throw Exception(
-        'Token WAQI belum diatur. Jalankan dengan --dart-define=WAQI_TOKEN=<token>.',
-      );
+      return _openMeteo.fetchByCity(city);
     }
+    try {
+      return await _fetchFromWaqi(city);
+    } on CityNotFoundException {
+      // Error lain (timeout, koneksi, token tidak valid) sengaja tidak di-fallback
+      return _openMeteo.fetchByCity(city);
+    }
+  }
 
+  Future<AirQuality> _fetchFromWaqi(String city) async {
     final uri = Uri.parse(
       'https://api.waqi.info/feed/${Uri.encodeComponent(city)}/?token=$_token',
     );
@@ -47,7 +59,7 @@ class AirQualityService {
           ? data
           : (data is Map ? data['message']?.toString() ?? '' : '');
       if (msg.contains('Unknown station')) {
-        throw Exception('Kota tidak ditemukan.');
+        throw const CityNotFoundException('Kota tidak ditemukan.');
       }
       if (msg.contains('Invalid key')) {
         throw Exception('Token WAQI tidak valid.');
